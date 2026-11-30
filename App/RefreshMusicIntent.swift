@@ -15,9 +15,10 @@ struct RefreshMusicIntent: AppIntent {
         guard MPMediaLibrary.authorizationStatus() == .authorized else {
             return .result(dialog: "Allow Media and Apple Music access in Settings.")
         }
-        guard let cue = MusicCueReader().cue(for: target) else {
+        guard var cue = MusicCueReader().cue(for: target) else {
             return .result(dialog: "Music timing is unavailable.")
         }
+        cue.followsSampledCue = activity.content.state.followsSampledCue
         await activity.update(.init(state: cue, staleDate: nil))
         switch cue.music?.status {
         case "Playing", "Paused": return .result(dialog: "Refreshed the current cue.")

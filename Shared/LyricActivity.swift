@@ -5,6 +5,8 @@ struct LyricActivity: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         var scheduledStart: Date?
         var music: MusicCueSource?
+        // Optional for activities created by earlier builds.
+        var followsSampledCue: Bool?
         var interval: TimeInterval { music.map { $0.duration / Double(DemoLyrics.lines.count) } ?? DemoLyrics.interval }
         var previous: String
         var current: String

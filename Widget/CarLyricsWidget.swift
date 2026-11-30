@@ -55,8 +55,12 @@ private struct ActivityLines: View {
                     if let music = state.music { Text(music.title).lineLimit(1) }
                     Text(timerInterval: start...end, countsDown: false).monospacedDigit()
                 }.font(.caption2)
-                TimedCues(start: start, interval: state.interval) { LyricLines(state: $0) }
-                    .fixedSize(horizontal: false, vertical: true)
+                if state.followsSampledCue == true {
+                    LyricLines(state: state)
+                } else {
+                    TimedCues(start: start, interval: state.interval) { LyricLines(state: $0) }
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .padding(.horizontal, 8)
             .background(.black).foregroundStyle(.white)
@@ -85,7 +89,7 @@ struct CarLyricsLiveActivity: Widget {
             } compactLeading: {
                 Image(systemName: "music.note")
             } compactTrailing: {
-                if let start = context.state.scheduledStart {
+                if let start = context.state.scheduledStart, context.state.followsSampledCue != true {
                     TimedCues(start: start, interval: context.state.interval) { Text($0.current).lineLimit(1) }
                 } else {
                     Text(context.state.current).lineLimit(1)

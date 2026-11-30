@@ -140,14 +140,17 @@ struct DemoView: View {
     @MainActor private func refreshMusic() async {
         guard followingMusic, !updating, let activity else { return }
         let previous = activity.content.state
-        guard let target = previous.music, let cue = reader?.cue(for: target, followChanges: drive.isActive),
+        guard let target = previous.music, var cue = reader?.cue(for: target, followChanges: drive.isActive),
               let music = cue.music else { return }
+        cue.followsSampledCue = drive.isActive ? true : nil
         if musicCue != previous {
             musicCue = previous
             scheduledStart = previous.scheduledStart
         }
         let drift = abs((cue.scheduledStart ?? .distantPast).timeIntervalSince(previous.scheduledStart ?? .distantPast))
-        guard target.id != music.id || previous.music?.status != music.status || drift > 1.5 ||
+        let cueChanged = drive.isActive && previous.current != cue.current
+        guard cueChanged || previous.followsSampledCue != cue.followsSampledCue ||
+                target.id != music.id || previous.music?.status != music.status || drift > 1.5 ||
                 (cue.scheduledStart == nil && abs(music.position - (previous.music?.position ?? 0)) > 0.5) else { return }
         updating = true
         defer { updating = false }
