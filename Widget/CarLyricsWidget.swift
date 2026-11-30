@@ -67,6 +67,7 @@ private struct TimedCues<Content: View>: View {
 
 private struct ActivityLines: View {
     let state: LyricActivity.ContentState
+    var dashboard = false
     var body: some View {
         if let start = state.scheduledStart {
             VStack(alignment: .leading, spacing: 1) {
@@ -94,7 +95,35 @@ private struct ActivityLines: View {
                     }
                 }
                 LyricLines(state: state)
-            }.padding(8)
+            }.padding(.horizontal, 8).padding(.vertical, dashboard ? 0 : 8)
+        }
+    }
+}
+
+private struct DashboardPanel<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        Color.black
+            .overlay(alignment: .topLeading) {
+                content()
+                    .padding(.vertical, 3)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .foregroundStyle(.white)
+            }
+            .clipped()
+    }
+}
+
+private struct ActivityCard: View {
+    @Environment(\.activityFamily) private var family
+    let state: LyricActivity.ContentState
+
+    var body: some View {
+        if family == .small {
+            DashboardPanel { ActivityLines(state: state, dashboard: true) }
+        } else {
+            ActivityLines(state: state)
         }
     }
 }
@@ -102,7 +131,7 @@ private struct ActivityLines: View {
 struct CarLyricsLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LyricActivity.self) { context in
-            ActivityLines(state: context.state)
+            ActivityCard(state: context.state)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.center) { ActivityLines(state: context.state) }
