@@ -74,3 +74,7 @@ The cue-publication fix was verified in CarPlay Simulator on November 30 with Mu
 Start Drive Mode with a song loaded in Apple Music. Tap **Import lyrics for this song** and select a UTF-8 LRC file from Files. CarLyrics associates it with the song shown when the picker opened and reuses it on subsequent plays. To replace it, import another file for the same song. Songs without an import keep their five demo cues.
 
 The included [timing test](Examples/CarLyrics-test.lrc) uses original text at irregular timestamps. Start the song at zero: the first line appears at 0:02, the second at 0:06.5 and the third at 0:11, subject to player sampling and Dashboard refresh. These are test lines independent of any recording. For a sung performance, import a file timed to that recording.
+
+### Personal lyrics cache
+
+With Drive Mode or music sync active, a song uses its imported LRC first, then the downloaded copy on this iPhone. On a miss CarLyrics sends the title, artist, album (when available) and duration to LRCLIB. A successful timed result is written atomically to Application Support and reused on later plays, including offline. **Cached lyrics · LRCLIB** identifies a saved result. Failed lookups and results without timed lines leave the demo cues available and do not create a persistent cache entry. Music streaming itself may still need a connection.

@@ -50,9 +50,23 @@ final class LocalLyricLibrary {
     func lyrics(for id: String) -> TimedLyrics? {
         if cachedID != id {
             cachedLyrics = UserDefaults.standard.string(forKey: key(id)).flatMap(TimedLyrics.init)
+            if cachedLyrics == nil, let file = try? LyricLookup.file(for: id),
+               let text = try? String(contentsOf: file, encoding: .utf8) {
+                cachedLyrics = TimedLyrics(text)
+            }
             cachedID = id
         }
         return cachedLyrics
+    }
+
+    func label(for id: String) -> String {
+        if UserDefaults.standard.object(forKey: key(id)) != nil { return "Imported lyrics" }
+        return lyrics(for: id) == nil ? "Original demo cues" : "Cached lyrics · LRCLIB"
+    }
+
+    func didCache(_ lyrics: TimedLyrics, for id: String) {
+        cachedID = id
+        cachedLyrics = lyrics
     }
 
     func store(_ text: String, for id: String) throws {

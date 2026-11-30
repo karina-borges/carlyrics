@@ -38,6 +38,8 @@ enum DemoLyrics {
 struct MusicCueSource: Codable, Hashable {
     var id: String
     var title: String
+    var artist: String?
+    var album: String?
     var duration: TimeInterval
     var position: TimeInterval
     var status: String

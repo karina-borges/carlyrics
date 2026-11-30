@@ -19,6 +19,11 @@ struct DemoView: View {
     @StateObject private var drive = DriveMode()
     @State private var importTarget: MusicCueSource?
     @State private var pickingFile = false
+    @State private var lookupStatus = ""
+    private var lookupTrack: MusicCueSource? {
+        guard followingMusic, let music = musicCue?.music, ["Playing", "Paused"].contains(music.status) else { return nil }
+        return music
+    }
     @State private var importError: String?
     @State private var followingMusic = false
     @Environment(\.scenePhase) private var scenePhase
@@ -75,7 +80,10 @@ struct DemoView: View {
             Button("Next line") { Task { await advance() } }.disabled(activity == nil || followingMusic)
             Button("End demo") { Task { await stop() } }.disabled(activity == nil)
             Text(drive.isActive ? "Drive Mode is following Apple Music." : message).font(.footnote)
-            Text(musicCue?.music.flatMap { LocalLyricLibrary.shared.lyrics(for: $0.id) } == nil ? "Original demo cues" : "Imported lyrics").font(.caption)
+            Text(lookupTrack.map { track in
+                let label = LocalLyricLibrary.shared.label(for: track.id)
+                return label == "Original demo cues" && !lookupStatus.isEmpty ? lookupStatus : label
+            } ?? "Original demo cues").font(.caption)
         }.padding().disabled(updating)
         .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.data]) { result in
             do {
@@ -105,6 +113,19 @@ struct DemoView: View {
             }
             if let current = activity?.content.state.current {
                 index = DemoLyrics.lines.firstIndex(of: current) ?? 0
+            }
+        }
+        .task(id: lookupTrack?.id) {
+            lookupStatus = ""
+            guard let track = lookupTrack else { return }
+            lookupStatus = "Checking lyrics…"
+            do {
+                let status = try await LyricLookup.load(track, library: .shared)
+                guard !Task.isCancelled else { return }
+                lookupStatus = status
+                await refreshMusic()
+            } catch {
+                if !Task.isCancelled { lookupStatus = "Lyrics lookup unavailable · demo cues" }
             }
         }
         .task(id: followingMusic) {
@@ -179,6 +200,7 @@ struct DemoView: View {
         let cueChanged = cue.followsSampledCue == true &&
             (previous.current != cue.current || previous.previous != cue.previous || previous.next != cue.next)
         guard cueChanged || previous.followsSampledCue != cue.followsSampledCue ||
+                target.artist != music.artist || target.album != music.album ||
                 target.id != music.id || previous.music?.status != music.status || drift > 1.5 ||
                 (cue.scheduledStart == nil && abs(music.position - (previous.music?.position ?? 0)) > 0.5) else { return }
         updating = true

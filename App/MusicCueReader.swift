@@ -28,7 +28,7 @@ final class MusicCueReader {
             (state.previous, state.current, state.next) = lyrics.window(at: elapsed)
             state.followsSampledCue = true
         }
-        state.music = MusicCueSource(id: id, title: title, duration: duration, position: elapsed,
+        state.music = MusicCueSource(id: id, title: title, artist: item.artist, album: item.albumTitle, duration: duration, position: elapsed,
                                     status: playing ? "Playing" : "Paused")
         state.scheduledStart = playing ? Date.now.addingTimeInterval(-elapsed) : nil
         return state
