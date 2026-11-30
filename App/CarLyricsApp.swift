@@ -15,6 +15,7 @@ struct DemoView: View {
     @State private var scheduledStart: Date?
     @State private var reader: MusicCueReader?
     @State private var musicCue: LyricActivity.ContentState?
+    @StateObject private var drive = DriveMode()
     @State private var followingMusic = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -48,13 +49,20 @@ struct DemoView: View {
             } else {
                 preview(content)
             }
+            Button(drive.isActive ? "Stop Drive Mode" : "Start Drive Mode") {
+                if drive.isActive { drive.stop() }
+                else { Task { await startMusic(driveMode: true) } }
+            }.buttonStyle(.borderedProminent)
+            if let issue = drive.issue {
+                Text(issue).font(.footnote)
+            }
             Button("Sync current Apple Music track") { Task { await startMusic() } }
             Button(activity == nil ? "Start timed demo" : "Restart timed demo") {
                 Task { await startTimedTest() }
             }.buttonStyle(.borderedProminent)
             Button("Next line") { Task { await advance() } }.disabled(activity == nil || followingMusic)
             Button("End demo") { Task { await stop() } }.disabled(activity == nil)
-            Text(message).font(.footnote)
+            Text(drive.isActive ? "Drive Mode is following Apple Music." : message).font(.footnote)
             Text("Parked test · Original demo cues.").font(.caption)
         }.padding().disabled(updating)
         .onAppear {
@@ -97,12 +105,13 @@ struct DemoView: View {
         }
         #if DEBUG
         .task {
+            if CommandLine.arguments.contains("run-drive-test") { await startMusic(driveMode: true) }
             if CommandLine.arguments.contains("run-music-test") { await startMusic() }
             if CommandLine.arguments.contains("run-timed-demo") { await startTimedTest() }
         }
         #endif
     }
-    @MainActor private func startMusic() async {
+    @MainActor private func startMusic(driveMode: Bool = false) async {
         guard !updating else { return }
         updating = true
         defer { updating = false }
@@ -123,6 +132,7 @@ struct DemoView: View {
             musicCue = cue
             scheduledStart = cue.scheduledStart
             followingMusic = true
+            if driveMode { drive.start() }
             message = "Original cues. After playback changes, run Refresh cues in Shortcuts or reopen CarLyrics."
         } catch { message = error.localizedDescription }
     }
@@ -130,14 +140,14 @@ struct DemoView: View {
     @MainActor private func refreshMusic() async {
         guard followingMusic, !updating, let activity else { return }
         let previous = activity.content.state
-        guard let target = previous.music, let cue = reader?.cue(for: target),
+        guard let target = previous.music, let cue = reader?.cue(for: target, followChanges: drive.isActive),
               let music = cue.music else { return }
         if musicCue != previous {
             musicCue = previous
             scheduledStart = previous.scheduledStart
         }
         let drift = abs((cue.scheduledStart ?? .distantPast).timeIntervalSince(previous.scheduledStart ?? .distantPast))
-        guard previous.music?.status != music.status || drift > 1.5 ||
+        guard target.id != music.id || previous.music?.status != music.status || drift > 1.5 ||
                 (cue.scheduledStart == nil && abs(music.position - (previous.music?.position ?? 0)) > 0.5) else { return }
         updating = true
         defer { updating = false }
@@ -164,6 +174,7 @@ struct DemoView: View {
             } else {
                 activity = try Activity.request(attributes: LyricActivity(title: "Demo"), content: firstCue, pushType: nil)
             }
+            drive.stop()
             followingMusic = false
             musicCue = nil
             scheduledStart = startDate
@@ -180,6 +191,7 @@ struct DemoView: View {
         guard !updating else { return }
         updating = true
         defer { updating = false }
+        drive.stop()
         await activity?.end(nil, dismissalPolicy: .immediate)
         followingMusic = false
         musicCue = nil

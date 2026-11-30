@@ -17,6 +17,9 @@ targets:
       properties:
         NSSupportsLiveActivities: true
         NSAppleMusicUsageDescription: CarLyrics reads the current Apple Music track and playback position to time original demo cues.
+        NSLocationWhenInUseUsageDescription: Drive Mode uses approximate location to keep lyrics synchronized while your phone is locked. CarLyrics discards location updates.
+        NSLocationDefaultAccuracyReduced: true
+        UIBackgroundModes: [location]
         UILaunchScreen: {}
     dependencies:
       - target: CarLyricsWidget

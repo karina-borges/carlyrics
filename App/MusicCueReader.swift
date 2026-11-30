@@ -8,13 +8,13 @@ final class MusicCueReader {
     func begin() { player.beginGeneratingPlaybackNotifications() }
     func end() { player.endGeneratingPlaybackNotifications() }
 
-    func cue(for target: MusicCueSource?) -> LyricActivity.ContentState? {
+    func cue(for target: MusicCueSource?, followChanges: Bool = false) -> LyricActivity.ContentState? {
         guard let item = player.nowPlayingItem, let title = item.title else {
             return target.map { unavailable($0, status: "No current track") }
         }
         let id = item.playbackStoreID.isEmpty || item.playbackStoreID == "0"
             ? String(item.persistentID) + "|" + title : item.playbackStoreID
-        if let target, target.id != id { return unavailable(target, status: "Track changed") }
+        if !followChanges, let target, target.id != id { return unavailable(target, status: "Track changed") }
         let duration = item.playbackDuration
         let position = player.currentPlaybackTime
         guard duration.isFinite, duration > 0, position.isFinite, position >= 0 else {
