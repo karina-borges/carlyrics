@@ -24,7 +24,7 @@ No entitlement for a native CarPlay app is requested. Availability, layout, and 
 
 ## Next steps
 
-Verify the locked-phone and vehicle cases before integrating real playback position or licensed lyrics. Apple does not guarantee arbitrary high-frequency updates. MusicKit capability eligibility and Spotify developer access are separate checks.
+Verify the display in a parked vehicle and test synchronization with real playback position. Apple does not guarantee arbitrary high-frequency updates. MusicKit capability eligibility and Spotify developer access are separate checks.
 
 References: https://developer.apple.com/carplay/ and https://developer.apple.com/documentation/activitykit/displaying-live-data-with-live-activities
 
@@ -35,3 +35,5 @@ On November 30, 2026, the foreground demo displayed all three lines in CarPlay S
 The timed test sends one start date to ActivityKit. The widget lays out the five demo cues in advance and reveals each card using a system-rendered timed progress view as a mask. In iOS 27.2 Simulator, screenshots of Notification Center showed the bold line advancing through the last four cues after switching from CarLyrics to Settings. This test uses a fixed song clock. Synchronizing with real playback, handling pause or seek, and verifying the timed test in a parked vehicle remain open.
 
 On the same physical iPhone, the tester reported another freeze with the four-second build. A subsequent diagnostic run started the scheduled activity, brought Apple Music to the foreground after three seconds, and displayed elapsed time on the Dashboard. With music playing, the highlighted line was “The morning paints the sky” at 0:09, “A quiet road unfolds” at 0:14, and “The sunlight finds the sea” at 0:29. This establishes a working scheduled path in Device Hub with the unlocked phone. The earlier freeze's cause remains unknown. The current build makes this 12-second schedule the default and removes the foreground timer.
+
+In two follow-up runs on November 30, direct captures from the iPhone’s CarPlay display showed all five scheduled lines. In the first run, UI automation tapped **Start timed demo** and opened Music. Dashboard samples at 0:04, 0:13, 0:26, 0:38 and 0:48 showed the five successive highlights. XCTest also classified CarLyrics as foreground while Music was foreground, so that process-state assertion failed. In the second run, Device Hub locked the phone after Music opened. The device reported that a passcode was required before each of the five captured frames (0:11, 0:19, 0:28, 0:41 and 0:48). The Dashboard advanced through the final line while the phone stayed locked. These runs used CarPlay Simulator and the fixed demo clock.
