@@ -19,7 +19,7 @@ enum DemoLyrics {
         "A new horizon glows",
         "We watch the clouds drift by"
     ]
-    static let interval: TimeInterval = 4
+    static let interval: TimeInterval = 12
 
     static func state(at index: Int) -> LyricActivity.ContentState {
         .init(previous: lines[(index + lines.count - 1) % lines.count],

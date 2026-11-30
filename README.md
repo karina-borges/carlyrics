@@ -16,18 +16,15 @@ Select your Personal Team in Signing & Capabilities for both targets; ensure the
 
 ## Parked test protocol
 
-1. Start demo on iPhone; confirm the Live Activity appears on lock screen.
-2. Connect CarPlay and open Dashboard; check whether three lines appear in the small activity layout.
-3. Tap Next line on iPhone while parked and confirm CarPlay updates. Enable automatic advance and observe updates every four seconds with app foregrounded.
-4. Switch to Music, then lock the phone; record how long updates continue. A stopped timer is an expected possible outcome: iOS suspends ordinary apps. This is an experiment, not a background execution solution.
-5. Tap **Start timed test**. This starts or restarts a single five-line pass. Switch straight to Music and watch the Dashboard for 20 seconds. At 4, 8, 12 and 16 seconds the bold line should advance. The final line, “We watch the clouds drift by”, stays visible. Repeat with the phone locked. Tap **End demo** to dismiss the activity.
-6. Record the last visible line, truncation, timing, iOS version and display used (Device Hub CarPlay Simulator or vehicle head unit).
+1. Connect the iPhone and open CarPlay Dashboard. Tap **Start timed demo** in CarLyrics and switch straight to Music. The timer on the Dashboard shows how far the demo has progressed.
+2. Watch the bold middle line change at 0:12, 0:24, 0:36 and 0:48. The final line, “We watch the clouds drift by”, stays visible. **Restart timed demo** starts a fresh pass. **Next line** skips ahead and schedules the remaining cues.
+3. Repeat the test with the phone locked. Record timing, legibility, and whether the display was Device Hub CarPlay Simulator or a parked vehicle. Tap **End demo** to dismiss the activity.
 
 No entitlement for a native CarPlay app is requested. Availability, layout, and update cadence are controlled by iOS. Use only while parked or for passenger viewing. Do not pursue fake background audio or private APIs.
 
 ## Next steps
 
-Validate real-device display and free signing before adding MusicKit, Spotify playback access and a licensed lyrics provider. Background synchronization is the main unresolved question. Apple does not guarantee arbitrary high-frequency updates. MusicKit capability eligibility and Spotify developer access are separate checks.
+Verify the locked-phone and vehicle cases before integrating real playback position or licensed lyrics. Apple does not guarantee arbitrary high-frequency updates. MusicKit capability eligibility and Spotify developer access are separate checks.
 
 References: https://developer.apple.com/carplay/ and https://developer.apple.com/documentation/activitykit/displaying-live-data-with-live-activities
 
@@ -36,3 +33,5 @@ References: https://developer.apple.com/carplay/ and https://developer.apple.com
 On November 30, 2026, the foreground demo displayed all three lines in CarPlay Simulator using a USB-connected iPhone 17 Pro. Auto advance stopped when the tester switched to Music.
 
 The timed test sends one start date to ActivityKit. The widget lays out the five demo cues in advance and reveals each card using a system-rendered timed progress view as a mask. In iOS 27.2 Simulator, screenshots of Notification Center showed the bold line advancing through the last four cues after switching from CarLyrics to Settings. This test uses a fixed song clock. Synchronizing with real playback, handling pause or seek, and verifying the timed test in a parked vehicle remain open.
+
+On the same physical iPhone, the tester reported another freeze with the four-second build. A subsequent diagnostic run started the scheduled activity, brought Apple Music to the foreground after three seconds, and displayed elapsed time on the Dashboard. With music playing, the highlighted line was “The morning paints the sky” at 0:09, “A quiet road unfolds” at 0:14, and “The sunlight finds the sea” at 0:29. This establishes a working scheduled path in Device Hub with the unlocked phone. The earlier freeze's cause remains unknown. The current build makes this 12-second schedule the default and removes the foreground timer.

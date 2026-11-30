@@ -9,7 +9,7 @@ struct CarLyricsApp: App {
 struct DemoView: View {
     @State private var activity: Activity<LyricActivity>?
     @State private var index = 0
-    @State private var running = false
+    @State private var updating = false
     @State private var message = "Ready"
     @State private var scheduledStart: Date?
     private var content: LyricActivity.ContentState { DemoLyrics.state(at: index) }
@@ -32,41 +32,40 @@ struct DemoView: View {
             } else {
                 preview(content)
             }
-            Button("Start timed test") { Task { await startTimedTest() } }
-            Button("Start demo") { Task { await start() } }.disabled(activity != nil)
-            Button("Next line") { Task { await advance() } }.disabled(activity == nil || scheduledStart != nil)
-            Toggle("Auto advance (foreground)", isOn: $running).disabled(activity == nil || scheduledStart != nil)
+            Button(activity == nil ? "Start timed demo" : "Restart timed demo") {
+                Task { await startTimedTest() }
+            }.buttonStyle(.borderedProminent)
+            Button("Next line") { Task { await advance() } }.disabled(activity == nil)
             Button("End demo") { Task { await stop() } }.disabled(activity == nil)
             Text(message).font(.footnote)
             Text("Test only while parked. No music integration yet.").font(.caption)
-        }.padding()
-        .task(id: running) {
-            guard running else { return }
-            while !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(4)) } catch { return }
-                guard !Task.isCancelled else { return }
-                await advance()
-            }
-        }
+        }.padding().disabled(updating)
         .onAppear {
             activity = Activity<LyricActivity>.activities.first
             scheduledStart = activity?.content.state.scheduledStart
+            if scheduledStart != nil {
+                message = "A new line every 12 seconds. The final line stays visible at 0:48."
+            }
             if let current = activity?.content.state.current {
                 index = DemoLyrics.lines.firstIndex(of: current) ?? 0
             }
         }
-    }
-    @MainActor private func start() async {
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { message = "Enable Live Activities in Settings"; return }
-        do {
-            activity = try Activity.request(attributes: LyricActivity(title: "Demo"), content: .init(state: content, staleDate: nil), pushType: nil)
-            message = "Activity started"
-        } catch { message = error.localizedDescription }
+        #if DEBUG
+        .task {
+            if CommandLine.arguments.contains("run-timed-demo") { await startTimedTest() }
+        }
+        #endif
     }
     @MainActor private func startTimedTest() async {
-        running = false
-        let startDate = Date.now
-        var first = DemoLyrics.state(at: 0)
+        await schedule(from: 0)
+    }
+
+    @MainActor private func schedule(from index: Int) async {
+        guard !updating else { return }
+        updating = true
+        defer { updating = false }
+        let startDate = Date.now.addingTimeInterval(-Double(index) * DemoLyrics.interval)
+        var first = DemoLyrics.state(at: index)
         first.scheduledStart = startDate
         let firstCue = ActivityContent(state: first, staleDate: nil)
         do {
@@ -76,18 +75,19 @@ struct DemoView: View {
                 activity = try Activity.request(attributes: LyricActivity(title: "Demo"), content: firstCue, pushType: nil)
             }
             scheduledStart = startDate
-            index = 0
-            message = "Five lines, four seconds each. The last line stays visible."
+            self.index = index
+            message = "A new line every 12 seconds. The final line stays visible at 0:48."
         } catch { message = error.localizedDescription }
     }
     @MainActor private func advance() async {
-        guard let activity, scheduledStart == nil else { return }
-        index = (index + 1) % DemoLyrics.lines.count
-        await activity.update(.init(state: content, staleDate: nil))
-        message = "Updated line \(index + 1)"
+        guard activity != nil else { return }
+        let current = scheduledStart.map { DemoLyrics.index(at: .now, since: $0) } ?? index
+        await schedule(from: (current + 1) % DemoLyrics.lines.count)
     }
     @MainActor private func stop() async {
-        running = false
+        guard !updating else { return }
+        updating = true
+        defer { updating = false }
         await activity?.end(nil, dismissalPolicy: .immediate)
         activity = nil
         scheduledStart = nil
