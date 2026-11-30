@@ -1,6 +1,6 @@
 # CarLyrics — CarPlay feasibility spike
 
-Personal prototype, iOS 26+, SwiftUI / ActivityKit / WidgetKit. No backend, API keys, paid services or real lyrics. This is not a native CarPlay audio app.
+Personal prototype, iOS 26+, SwiftUI / ActivityKit / WidgetKit. Uses original test cues. Apple Music synchronization reads playback through the system music player. This is not a native CarPlay audio app.
 
 ## Setup
 
@@ -24,7 +24,7 @@ No entitlement for a native CarPlay app is requested. Availability, layout, and 
 
 ## Next steps
 
-Verify the display in a parked vehicle and test synchronization with real playback position. Apple does not guarantee arbitrary high-frequency updates. MusicKit capability eligibility and Spotify developer access are separate checks.
+Verify the fixed timed demo on a parked vehicle. Reliable synchronization after external playback changes remains open. Apple does not guarantee arbitrary high-frequency updates. MusicKit capability eligibility and Spotify developer access are separate checks.
 
 References: https://developer.apple.com/carplay/ and https://developer.apple.com/documentation/activitykit/displaying-live-data-with-live-activities
 
@@ -37,3 +37,20 @@ The timed test sends one start date to ActivityKit. The widget lays out the five
 On the same physical iPhone, the tester reported another freeze with the four-second build. A subsequent diagnostic run started the scheduled activity, brought Apple Music to the foreground after three seconds, and displayed elapsed time on the Dashboard. With music playing, the highlighted line was “The morning paints the sky” at 0:09, “A quiet road unfolds” at 0:14, and “The sunlight finds the sea” at 0:29. This establishes a working scheduled path in Device Hub with the unlocked phone. The earlier freeze's cause remains unknown. The current build makes this 12-second schedule the default and removes the foreground timer.
 
 In two follow-up runs on November 30, direct captures from the iPhone’s CarPlay display showed all five scheduled lines. In the first run, UI automation tapped **Start timed demo** and opened Music. Dashboard samples at 0:04, 0:13, 0:26, 0:38 and 0:48 showed the five successive highlights. XCTest also classified CarLyrics as foreground while Music was foreground, so that process-state assertion failed. In the second run, Device Hub locked the phone after Music opened. The device reported that a passcode was required before each of the five captured frames (0:11, 0:19, 0:28, 0:41 and 0:48). The Dashboard advanced through the final line while the phone stayed locked. These runs used CarPlay Simulator and the fixed demo clock.
+
+## Apple Music synchronization experiment · 2026-11-30
+
+Play or pause a track in Music, open CarLyrics, and tap **Sync current Apple Music track**. Grant Media & Apple Music access. The app reads the current song, duration, player state and elapsed time using the system music player. It assigns the five original cues to equal fifths of the track. A playing sample starts the Dashboard clock at the sampled position. A paused sample displays a fixed cue. The app listens for player notifications and samples position while it can execute. If it observes a different song, it clears the old cues and shows **Track changed**. Tap Sync again to select the new song.
+
+The physical iPhone 17 Pro successfully read a 2:44 song paused at 2:17 under Personal Team signing. With Music in front, the Dashboard advanced to the second cue during continuous playback. External playback changes exposed a limitation:
+
+| Action in Music | Captured Dashboard result |
+| --- | --- |
+| Pause at 0:45 | The original clock continued to 0:53. |
+| Resume | The card continued on its original clock without correcting the pause offset. |
+| Seek to 2:29 | The card still showed 1:10. |
+| Change track | The old title remained until CarLyrics returned to the foreground and showed **Track changed**. |
+
+In a separate passcode-locked run, CarPlay’s player paused at 1:30 and accepted a seek back to 0:23. After resuming, the Dashboard showed 1:52. On skipping tracks, the Music artwork changed while the card still displayed the previous title. The actual player position and the independently advancing Dashboard clock can diverge. Reopening CarLyrics refreshes its sample. These tests used Device Hub CarPlay Simulator and original cues; a parked vehicle test is pending.
+
+[Apple system music player documentation](https://developer.apple.com/documentation/mediaplayer/mpmusicplayercontroller/systemmusicplayer)

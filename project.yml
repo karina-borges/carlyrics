@@ -16,6 +16,7 @@ targets:
       path: App/Info.plist
       properties:
         NSSupportsLiveActivities: true
+        NSAppleMusicUsageDescription: CarLyrics reads the current Apple Music track and playback position to time original demo cues.
         UILaunchScreen: {}
     dependencies:
       - target: CarLyricsWidget

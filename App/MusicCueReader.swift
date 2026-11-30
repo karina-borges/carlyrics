@@ -1,0 +1,38 @@
+import Foundation
+import MediaPlayer
+
+@MainActor
+final class MusicCueReader {
+    private let player = MPMusicPlayerController.systemMusicPlayer
+
+    func begin() { player.beginGeneratingPlaybackNotifications() }
+    func end() { player.endGeneratingPlaybackNotifications() }
+
+    func cue(for target: MusicCueSource?) -> LyricActivity.ContentState? {
+        guard let item = player.nowPlayingItem, let title = item.title else {
+            return target.map { unavailable($0, status: "No current track") }
+        }
+        let id = item.playbackStoreID.isEmpty || item.playbackStoreID == "0"
+            ? String(item.persistentID) + "|" + title : item.playbackStoreID
+        if let target, target.id != id { return unavailable(target, status: "Track changed") }
+        let duration = item.playbackDuration
+        let position = player.currentPlaybackTime
+        guard duration.isFinite, duration > 0, position.isFinite, position >= 0 else {
+            return target.map { unavailable($0, status: "Timing unavailable") }
+        }
+        let playing = player.playbackState == .playing
+        let elapsed = min(position, duration)
+        let index = min(DemoLyrics.lines.count - 1, Int(elapsed / duration * Double(DemoLyrics.lines.count)))
+        var state = DemoLyrics.state(at: index)
+        state.music = MusicCueSource(id: id, title: title, duration: duration, position: elapsed,
+                                    status: playing ? "Playing" : "Paused")
+        state.scheduledStart = playing ? Date.now.addingTimeInterval(-elapsed) : nil
+        return state
+    }
+
+    private func unavailable(_ source: MusicCueSource, status: String) -> LyricActivity.ContentState {
+        var music = source
+        music.status = status
+        return .init(music: music, previous: "", current: status, next: "")
+    }
+}

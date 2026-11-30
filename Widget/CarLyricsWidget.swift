@@ -17,6 +17,7 @@ struct LyricLines: View {
 // The short fill interval reveals an already laid-out cue at its timestamp.
 private struct TimedCues<Content: View>: View {
     let start: Date
+    let interval: TimeInterval
     @ViewBuilder var content: (LyricActivity.ContentState) -> Content
 
     var body: some View {
@@ -28,7 +29,7 @@ private struct TimedCues<Content: View>: View {
                 if index == 0 {
                     cue
                 } else {
-                    let boundary = start.addingTimeInterval(Double(index) * DemoLyrics.interval)
+                    let boundary = start.addingTimeInterval(Double(index) * interval)
                     let reveal = ProgressView(timerInterval: boundary...boundary.addingTimeInterval(0.15),
                                               countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
                         .progressViewStyle(.linear).tint(.white)
@@ -49,16 +50,27 @@ private struct ActivityLines: View {
     var body: some View {
         if let start = state.scheduledStart {
             VStack(alignment: .leading, spacing: 1) {
-                let end = start.addingTimeInterval(Double(DemoLyrics.lines.count - 1) * DemoLyrics.interval)
-                Text(timerInterval: start...end, countsDown: false)
-                    .monospacedDigit().font(.caption2)
-                TimedCues(start: start) { LyricLines(state: $0) }
+                let end = start.addingTimeInterval(state.music?.duration ?? (Double(DemoLyrics.lines.count - 1) * DemoLyrics.interval))
+                HStack {
+                    if let music = state.music { Text(music.title).lineLimit(1) }
+                    Text(timerInterval: start...end, countsDown: false).monospacedDigit()
+                }.font(.caption2)
+                TimedCues(start: start, interval: state.interval) { LyricLines(state: $0) }
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 8)
             .background(.black).foregroundStyle(.white)
         } else {
-            LyricLines(state: state).padding(8)
+            VStack(alignment: .leading) {
+                if let music = state.music {
+                    if music.status == "Paused" {
+                        Text("Paused · \(Int(music.position) / 60):\(String(format: "%02d", Int(music.position) % 60))").font(.caption2)
+                    } else {
+                        Text(music.title).font(.caption2).lineLimit(1)
+                    }
+                }
+                LyricLines(state: state)
+            }.padding(8)
         }
     }
 }
@@ -74,7 +86,7 @@ struct CarLyricsLiveActivity: Widget {
                 Image(systemName: "music.note")
             } compactTrailing: {
                 if let start = context.state.scheduledStart {
-                    TimedCues(start: start) { Text($0.current).lineLimit(1) }
+                    TimedCues(start: start, interval: context.state.interval) { Text($0.current).lineLimit(1) }
                 } else {
                     Text(context.state.current).lineLimit(1)
                 }

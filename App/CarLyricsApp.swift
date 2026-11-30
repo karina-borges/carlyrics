@@ -1,5 +1,6 @@
 import SwiftUI
 import ActivityKit
+import MediaPlayer
 
 @main
 struct CarLyricsApp: App {
@@ -12,6 +13,11 @@ struct DemoView: View {
     @State private var updating = false
     @State private var message = "Ready"
     @State private var scheduledStart: Date?
+    @State private var reader: MusicCueReader?
+    @State private var musicCue: LyricActivity.ContentState?
+    @State private var followingMusic = false
+    @Environment(\.scenePhase) private var scenePhase
+
     private var content: LyricActivity.ContentState { DemoLyrics.state(at: index) }
 
     @ViewBuilder
@@ -23,7 +29,17 @@ struct DemoView: View {
     var body: some View {
         VStack(spacing: 20) {
             Text("CarLyrics POC").font(.largeTitle.bold())
-            if let scheduledStart {
+            if let music = musicCue?.music {
+                Text(music.title).font(.headline)
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let elapsed = max(0, scheduledStart.map { context.date.timeIntervalSince($0) } ?? music.position)
+                    let index = min(DemoLyrics.lines.count - 1, Int(elapsed / music.duration * Double(DemoLyrics.lines.count)))
+                    VStack {
+                        if music.status == "Playing" || music.status == "Paused" { preview(DemoLyrics.state(at: index)) }
+                        Text("\(music.status) · \(Int(min(elapsed, music.duration))) / \(Int(music.duration)) s")
+                    }
+                }
+            } else if let scheduledStart {
                 TimelineView(.periodic(from: scheduledStart, by: DemoLyrics.interval)) { context in
                     VStack(spacing: 20) {
                         preview(DemoLyrics.state(at: DemoLyrics.index(at: context.date, since: scheduledStart)))
@@ -32,30 +48,98 @@ struct DemoView: View {
             } else {
                 preview(content)
             }
+            Button("Sync current Apple Music track") { Task { await startMusic() } }
             Button(activity == nil ? "Start timed demo" : "Restart timed demo") {
                 Task { await startTimedTest() }
             }.buttonStyle(.borderedProminent)
-            Button("Next line") { Task { await advance() } }.disabled(activity == nil)
+            Button("Next line") { Task { await advance() } }.disabled(activity == nil || followingMusic)
             Button("End demo") { Task { await stop() } }.disabled(activity == nil)
             Text(message).font(.footnote)
-            Text("Test only while parked. No music integration yet.").font(.caption)
+            Text("Parked test · Original demo cues.").font(.caption)
         }.padding().disabled(updating)
         .onAppear {
             activity = Activity<LyricActivity>.activities.first
+            musicCue = activity?.content.state.music == nil ? nil : activity?.content.state
+            followingMusic = musicCue != nil
             scheduledStart = activity?.content.state.scheduledStart
-            if scheduledStart != nil {
+            if followingMusic {
+                message = "Original cues. Reopen CarLyrics to refresh after playback changes."
+            } else if scheduledStart != nil {
                 message = "A new line every 12 seconds. The final line stays visible at 0:48."
             }
             if let current = activity?.content.state.current {
                 index = DemoLyrics.lines.firstIndex(of: current) ?? 0
             }
         }
+        .task(id: followingMusic) {
+            guard followingMusic else { return }
+            guard MPMediaLibrary.authorizationStatus() == .authorized else {
+                message = "Allow Media & Apple Music access in Settings."
+                return
+            }
+            let source = reader ?? MusicCueReader()
+            reader = source
+            source.begin()
+            defer { source.end() }
+            while !Task.isCancelled {
+                await refreshMusic()
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .MPMusicPlayerControllerPlaybackStateDidChange)) { _ in
+            Task { await refreshMusic() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .MPMusicPlayerControllerNowPlayingItemDidChange)) { _ in
+            Task { await refreshMusic() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await refreshMusic() } }
+        }
         #if DEBUG
         .task {
+            if CommandLine.arguments.contains("run-music-test") { await startMusic() }
             if CommandLine.arguments.contains("run-timed-demo") { await startTimedTest() }
         }
         #endif
     }
+    @MainActor private func startMusic() async {
+        guard !updating else { return }
+        updating = true
+        defer { updating = false }
+        let permission = await withCheckedContinuation { continuation in
+            MPMediaLibrary.requestAuthorization { continuation.resume(returning: $0) }
+        }
+        guard permission == .authorized else { message = "Allow Media & Apple Music access in Settings."; return }
+        let source = reader ?? MusicCueReader()
+        guard let cue = source.cue(for: nil) else {
+            message = "Play a song in Apple Music, then tap Sync again."
+            return
+        }
+        do {
+            let content = ActivityContent(state: cue, staleDate: nil)
+            if let activity { await activity.update(content) }
+            else { activity = try Activity.request(attributes: LyricActivity(title: "Demo"), content: content, pushType: nil) }
+            reader = source
+            musicCue = cue
+            scheduledStart = cue.scheduledStart
+            followingMusic = true
+            message = "Original cues. Reopen CarLyrics to refresh after playback changes."
+        } catch { message = error.localizedDescription }
+    }
+
+    @MainActor private func refreshMusic() async {
+        guard followingMusic, !updating, let activity, let previous = musicCue,
+              let cue = reader?.cue(for: previous.music), let music = cue.music else { return }
+        let drift = abs((cue.scheduledStart ?? .distantPast).timeIntervalSince(previous.scheduledStart ?? .distantPast))
+        guard previous.music?.status != music.status || drift > 1.5 ||
+                (cue.scheduledStart == nil && abs(music.position - (previous.music?.position ?? 0)) > 0.5) else { return }
+        updating = true
+        defer { updating = false }
+        await activity.update(.init(state: cue, staleDate: nil))
+        musicCue = cue
+        scheduledStart = cue.scheduledStart
+    }
+
     @MainActor private func startTimedTest() async {
         await schedule(from: 0)
     }
@@ -74,6 +158,8 @@ struct DemoView: View {
             } else {
                 activity = try Activity.request(attributes: LyricActivity(title: "Demo"), content: firstCue, pushType: nil)
             }
+            followingMusic = false
+            musicCue = nil
             scheduledStart = startDate
             self.index = index
             message = "A new line every 12 seconds. The final line stays visible at 0:48."
@@ -89,6 +175,8 @@ struct DemoView: View {
         updating = true
         defer { updating = false }
         await activity?.end(nil, dismissalPolicy: .immediate)
+        followingMusic = false
+        musicCue = nil
         activity = nil
         scheduledStart = nil
         message = "Activity ended"

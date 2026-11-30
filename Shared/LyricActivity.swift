@@ -4,6 +4,8 @@ import Foundation
 struct LyricActivity: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         var scheduledStart: Date?
+        var music: MusicCueSource?
+        var interval: TimeInterval { music.map { $0.duration / Double(DemoLyrics.lines.count) } ?? DemoLyrics.interval }
         var previous: String
         var current: String
         var next: String
@@ -29,4 +31,12 @@ enum DemoLyrics {
     static func index(at date: Date, since start: Date) -> Int {
         min(lines.count - 1, max(0, Int(date.timeIntervalSince(start) / interval)))
     }
+}
+
+struct MusicCueSource: Codable, Hashable {
+    var id: String
+    var title: String
+    var duration: TimeInterval
+    var position: TimeInterval
+    var status: String
 }
