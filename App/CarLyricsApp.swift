@@ -19,6 +19,7 @@ struct DemoView: View {
     @StateObject private var drive = DriveMode()
     @State private var importTarget: MusicCueSource?
     @State private var pickingFile = false
+    @AppStorage(LyricTiming.key) private var lyricLead = LyricTiming.defaultLead
     @State private var lookupStatus = ""
     private var lookupTrack: MusicCueSource? {
         guard followingMusic, let music = musicCue?.music, ["Playing", "Paused"].contains(music.status) else { return nil }
@@ -37,7 +38,7 @@ struct DemoView: View {
         Text(state.next).foregroundStyle(.secondary)
     }
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 12) {
             Text("CarLyrics POC").font(.largeTitle.bold())
             if let music = musicCue?.music {
                 Text(music.title).font(.headline)
@@ -72,6 +73,11 @@ struct DemoView: View {
                 Button("Import lyrics for this song") {
                     importTarget = music
                     pickingFile = true
+                }
+            }
+            if lookupTrack != nil {
+                Stepper(value: $lyricLead, in: 0...3, step: 0.5) {
+                    Text("Show lyrics early: \(lyricLead, specifier: "%.1f") s")
                 }
             }
             Button(activity == nil ? "Start timed demo" : "Restart timed demo") {
@@ -140,7 +146,11 @@ struct DemoView: View {
             defer { source.end() }
             while !Task.isCancelled {
                 await refreshMusic()
-                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                let playingTimedLyrics = lookupTrack.map {
+                    $0.status == "Playing" && LocalLyricLibrary.shared.lyrics(for: $0.id) != nil
+                } ?? false
+                do { try await Task.sleep(for: .milliseconds(playingTimedLyrics ? 250 : 1000)) }
+                catch { return }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .MPMusicPlayerControllerPlaybackStateDidChange)) { _ in

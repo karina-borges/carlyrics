@@ -1,5 +1,15 @@
 import Foundation
 
+enum LyricTiming {
+    static let key = "lyricLeadSeconds"
+    static let defaultLead = 1.0
+
+    static func position(_ elapsed: Double, playing: Bool, defaults: UserDefaults = .standard) -> Double {
+        let lead = defaults.object(forKey: key) as? Double ?? defaultLead
+        return playing ? elapsed + lead : elapsed
+    }
+}
+
 struct TimedLyrics {
     struct Line {
         let time: Double
