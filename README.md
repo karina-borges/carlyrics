@@ -20,7 +20,8 @@ Select your Personal Team in Signing & Capabilities for both targets; ensure the
 2. Connect CarPlay and open Dashboard; check whether three lines appear in the small activity layout.
 3. Tap Next line on iPhone while parked and confirm CarPlay updates. Enable automatic advance and observe updates every four seconds with app foregrounded.
 4. Switch to Music, then lock the phone; record how long updates continue. A stopped timer is an expected possible outcome: iOS suspends ordinary apps. This is an experiment, not a background execution solution.
-5. End demo. Record truncation, update latency, iOS version and head unit behavior.
+5. Tap **Start timed test**. This starts or restarts a single five-line pass. Switch straight to Music and watch the Dashboard for 20 seconds. At 4, 8, 12 and 16 seconds the bold line should advance. The final line, “We watch the clouds drift by”, stays visible. Repeat with the phone locked. Tap **End demo** to dismiss the activity.
+6. Record the last visible line, truncation, timing, iOS version and display used (Device Hub CarPlay Simulator or vehicle head unit).
 
 No entitlement for a native CarPlay app is requested. Availability, layout, and update cadence are controlled by iOS. Use only while parked or for passenger viewing. Do not pursue fake background audio or private APIs.
 
@@ -32,4 +33,6 @@ References: https://developer.apple.com/carplay/ and https://developer.apple.com
 
 ## Validation status
 
-Source-only scaffold; not built with Xcode or tested on a device. The generated Xcode project is not checked in; XcodeGen is required.
+On November 30, 2026, the foreground demo displayed all three lines in CarPlay Simulator using a USB-connected iPhone 17 Pro. Auto advance stopped when the tester switched to Music.
+
+The timed test sends one start date to ActivityKit. The widget lays out the five demo cues in advance and reveals each card using a system-rendered timed progress view as a mask. In iOS 27.2 Simulator, screenshots of Notification Center showed the bold line advancing through the last four cues after switching from CarLyrics to Settings. This test uses a fixed song clock. Synchronizing with real playback, handling pause or seek, and verifying the timed test in a parked vehicle remain open.

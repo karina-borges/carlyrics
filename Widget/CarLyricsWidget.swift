@@ -13,17 +13,63 @@ struct LyricLines: View {
     }
 }
 
+// WidgetKit renders the timed progress bar after the host app is suspended.
+// The short fill interval reveals an already laid-out cue at its timestamp.
+private struct TimedCues<Content: View>: View {
+    let start: Date
+    @ViewBuilder var content: (LyricActivity.ContentState) -> Content
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            ForEach(DemoLyrics.lines.indices, id: \.self) { index in
+                let cue = content(DemoLyrics.state(at: index))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    .foregroundStyle(.white).background(.black)
+                if index == 0 {
+                    cue
+                } else {
+                    let boundary = start.addingTimeInterval(Double(index) * DemoLyrics.interval)
+                    cue.mask {
+                        ProgressView(timerInterval: boundary...boundary.addingTimeInterval(0.15),
+                                     countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
+                            .progressViewStyle(.linear).tint(.white)
+                            .scaleEffect(x: 1, y: 100)
+                            .background(.black).compositingGroup().contrast(8).luminanceToAlpha()
+                    }
+                }
+            }
+        }
+        .clipped()
+    }
+}
+
+private struct ActivityLines: View {
+    let state: LyricActivity.ContentState
+    var body: some View {
+        if let start = state.scheduledStart {
+            TimedCues(start: start) { LyricLines(state: $0).padding(8) }
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            LyricLines(state: state).padding(8)
+        }
+    }
+}
+
 struct CarLyricsLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LyricActivity.self) { context in
-            LyricLines(state: context.state).padding(8)
+            ActivityLines(state: context.state)
         } dynamicIsland: { context in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.center) { LyricLines(state: context.state) }
+                DynamicIslandExpandedRegion(.center) { ActivityLines(state: context.state) }
             } compactLeading: {
                 Image(systemName: "music.note")
             } compactTrailing: {
-                Text(context.state.current).lineLimit(1)
+                if let start = context.state.scheduledStart {
+                    TimedCues(start: start) { Text($0.current).lineLimit(1) }
+                } else {
+                    Text(context.state.current).lineLimit(1)
+                }
             } minimal: {
                 Image(systemName: "music.note")
             }
