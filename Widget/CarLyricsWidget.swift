@@ -4,12 +4,32 @@ import WidgetKit
 
 struct LyricLines: View {
     var state: LyricActivity.ContentState
+    private func phrase(_ words: String, current: Bool = false) -> some View {
+        Text(verbatim: words)
+            .font(current ? .subheadline.bold() : .caption)
+            .foregroundStyle(current ? .primary : .secondary)
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(state.previous).font(.caption).foregroundStyle(.secondary)
-            Text(state.current).font(.subheadline.bold())
-            Text(state.next).font(.caption).foregroundStyle(.secondary)
-        }.lineLimit(1).minimumScaleFactor(0.75)
+        ViewThatFits(in: .vertical) {
+            VStack(alignment: .leading, spacing: 2) {
+                if !state.previous.isEmpty { phrase(state.previous) }
+                phrase(state.current, current: true)
+                if !state.next.isEmpty { phrase(state.next) }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                phrase(state.current, current: true)
+                if !state.next.isEmpty { phrase(state.next) }
+            }
+            phrase(state.current, current: true)
+            Text(verbatim: state.current)
+                .font(.caption.bold())
+                .lineLimit(nil)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
