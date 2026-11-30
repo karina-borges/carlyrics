@@ -16,6 +16,10 @@ final class DriveMode: NSObject, ObservableObject, @MainActor CLLocationManagerD
         return manager
     }()
 
+    var hasLocationPermission: Bool {
+        manager.authorizationStatus == .authorizedAlways || manager.authorizationStatus == .authorizedWhenInUse
+    }
+
     func start() {
         requested = true
         issue = nil

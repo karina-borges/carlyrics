@@ -78,3 +78,9 @@ The included [timing test](Examples/CarLyrics-test.lrc) uses original text at ir
 ### Personal lyrics cache
 
 With Drive Mode or music sync active, a song uses its imported LRC first, then the downloaded copy on this iPhone. On a miss CarLyrics sends the title, artist, album (when available) and duration to LRCLIB. A successful timed result is written atomically to Application Support and reused on later plays, including offline. **Cached lyrics · LRCLIB** identifies a saved result. Failed lookups and results without timed lines leave the demo cues available and do not create a persistent cache entry. Music streaming itself may still need a connection.
+
+### One-time CarPlay automation setup
+
+In iPhone Shortcuts, create a personal automation for **CarPlay → Connects**, select **Run Immediately**, and choose the CarLyrics action **Start CarPlay Lyrics**. Create a second automation for **Disconnects** with **Stop CarPlay Lyrics**. Run the manual Drive Mode once first to grant Music and location access.
+
+Start creates or reuses a lyrics card that waits for playback. The session reads Apple Music and loads timed lyrics without requiring the CarLyrics screen to be open. Stop ends the card, cancels polling and lyric lookup, and stops the location session. Automatic execution while locked depends on iOS granting background runtime; a successful manual start followed by locking does not verify a locked reconnect.

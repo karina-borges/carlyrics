@@ -30,6 +30,26 @@ struct RefreshMusicIntent: AppIntent {
 
 struct CarLyricsShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
+        AppShortcut(intent: StartCarPlayLyrics(), phrases: ["Start \(.applicationName)"], shortTitle: "Start CarPlay Lyrics", systemImageName: "play.fill")
+        AppShortcut(intent: StopCarPlayLyrics(), phrases: ["Stop \(.applicationName)"], shortTitle: "Stop CarPlay Lyrics", systemImageName: "stop.fill")
         AppShortcut(intent: RefreshMusicIntent(), phrases: ["Refresh \(.applicationName)"], shortTitle: "Refresh cues", systemImageName: "arrow.clockwise")
+    }
+}
+
+struct StartCarPlayLyrics: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Start CarPlay Lyrics"
+    static var supportedModes: IntentModes { .background }
+    @MainActor func perform() async throws -> some IntentResult {
+        try await LyricsSession.shared.startFromCarPlay()
+        return .result()
+    }
+}
+
+struct StopCarPlayLyrics: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Stop CarPlay Lyrics"
+    static var supportedModes: IntentModes { .background }
+    @MainActor func perform() async throws -> some IntentResult {
+        await LyricsSession.shared.stop()
+        return .result()
     }
 }
