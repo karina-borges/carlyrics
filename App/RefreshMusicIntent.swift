@@ -1,0 +1,34 @@
+import ActivityKit
+import AppIntents
+import MediaPlayer
+
+struct RefreshMusicIntent: AppIntent {
+    static let title: LocalizedStringResource = "Refresh Apple Music cues"
+    static var supportedModes: IntentModes { .background }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard let activity = Activity<LyricActivity>.activities.first(where: { $0.content.state.music != nil }),
+              let target = activity.content.state.music else {
+            return .result(dialog: "First sync a track in CarLyrics.")
+        }
+        guard MPMediaLibrary.authorizationStatus() == .authorized else {
+            return .result(dialog: "Allow Media and Apple Music access in Settings.")
+        }
+        guard let cue = MusicCueReader().cue(for: target) else {
+            return .result(dialog: "Music timing is unavailable.")
+        }
+        await activity.update(.init(state: cue, staleDate: nil))
+        switch cue.music?.status {
+        case "Playing", "Paused": return .result(dialog: "Refreshed the current cue.")
+        case "Track changed": return .result(dialog: "The track changed. Sync the new track in CarLyrics.")
+        default: return .result(dialog: "Music timing is unavailable.")
+        }
+    }
+}
+
+struct CarLyricsShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(intent: RefreshMusicIntent(), phrases: ["Refresh \(.applicationName)"], shortTitle: "Refresh cues", systemImageName: "arrow.clockwise")
+    }
+}

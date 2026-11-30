@@ -63,7 +63,7 @@ struct DemoView: View {
             followingMusic = musicCue != nil
             scheduledStart = activity?.content.state.scheduledStart
             if followingMusic {
-                message = "Original cues. Reopen CarLyrics to refresh after playback changes."
+                message = "Original cues. After playback changes, run Refresh cues in Shortcuts or reopen CarLyrics."
             } else if scheduledStart != nil {
                 message = "A new line every 12 seconds. The final line stays visible at 0:48."
             }
@@ -123,13 +123,19 @@ struct DemoView: View {
             musicCue = cue
             scheduledStart = cue.scheduledStart
             followingMusic = true
-            message = "Original cues. Reopen CarLyrics to refresh after playback changes."
+            message = "Original cues. After playback changes, run Refresh cues in Shortcuts or reopen CarLyrics."
         } catch { message = error.localizedDescription }
     }
 
     @MainActor private func refreshMusic() async {
-        guard followingMusic, !updating, let activity, let previous = musicCue,
-              let cue = reader?.cue(for: previous.music), let music = cue.music else { return }
+        guard followingMusic, !updating, let activity else { return }
+        let previous = activity.content.state
+        guard let target = previous.music, let cue = reader?.cue(for: target),
+              let music = cue.music else { return }
+        if musicCue != previous {
+            musicCue = previous
+            scheduledStart = previous.scheduledStart
+        }
         let drift = abs((cue.scheduledStart ?? .distantPast).timeIntervalSince(previous.scheduledStart ?? .distantPast))
         guard previous.music?.status != music.status || drift > 1.5 ||
                 (cue.scheduledStart == nil && abs(music.position - (previous.music?.position ?? 0)) > 0.5) else { return }

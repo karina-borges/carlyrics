@@ -54,3 +54,7 @@ The physical iPhone 17 Pro successfully read a 2:44 song paused at 2:17 under Pe
 In a separate passcode-locked run, CarPlay’s player paused at 1:30 and accepted a seek back to 0:23. After resuming, the Dashboard showed 1:52. On skipping tracks, the Music artwork changed while the card still displayed the previous title. The actual player position and the independently advancing Dashboard clock can diverge. Reopening CarLyrics refreshes its sample. These tests used Device Hub CarPlay Simulator and original cues; a parked vehicle test is pending.
 
 [Apple system music player documentation](https://developer.apple.com/documentation/mediaplayer/mpmusicplayercontroller/systemmusicplayer)
+
+### Background refresh experiment
+
+After syncing a track, open Shortcuts → CarLyrics → **Refresh cues**, or ask Siri to “Refresh CarLyrics.” The action requests background execution, samples the pinned track again and updates the existing Live Activity. A different song produces **Track changed**. A playback control in Music by itself does not invoke the shortcut.
