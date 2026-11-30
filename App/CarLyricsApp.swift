@@ -1,6 +1,7 @@
 import SwiftUI
 import ActivityKit
 import MediaPlayer
+import UniformTypeIdentifiers
 
 @main
 struct CarLyricsApp: App {
@@ -16,6 +17,9 @@ struct DemoView: View {
     @State private var reader: MusicCueReader?
     @State private var musicCue: LyricActivity.ContentState?
     @StateObject private var drive = DriveMode()
+    @State private var importTarget: MusicCueSource?
+    @State private var pickingFile = false
+    @State private var importError: String?
     @State private var followingMusic = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -36,7 +40,9 @@ struct DemoView: View {
                     let elapsed = max(0, scheduledStart.map { context.date.timeIntervalSince($0) } ?? music.position)
                     let index = min(DemoLyrics.lines.count - 1, Int(elapsed / music.duration * Double(DemoLyrics.lines.count)))
                     VStack {
-                        if music.status == "Playing" || music.status == "Paused" { preview(DemoLyrics.state(at: index)) }
+                        if let musicCue, music.status == "Playing" || music.status == "Paused" {
+                            preview(musicCue.followsSampledCue == true ? musicCue : DemoLyrics.state(at: index))
+                        }
                         Text("\(music.status) · \(Int(min(elapsed, music.duration))) / \(Int(music.duration)) s")
                     }
                 }
@@ -57,21 +63,43 @@ struct DemoView: View {
                 Text(issue).font(.footnote)
             }
             Button("Sync current Apple Music track") { Task { await startMusic() } }
+            if let music = musicCue?.music, music.status == "Playing" || music.status == "Paused" {
+                Button("Import lyrics for this song") {
+                    importTarget = music
+                    pickingFile = true
+                }
+            }
             Button(activity == nil ? "Start timed demo" : "Restart timed demo") {
                 Task { await startTimedTest() }
             }.buttonStyle(.borderedProminent)
             Button("Next line") { Task { await advance() } }.disabled(activity == nil || followingMusic)
             Button("End demo") { Task { await stop() } }.disabled(activity == nil)
             Text(drive.isActive ? "Drive Mode is following Apple Music." : message).font(.footnote)
-            Text("Parked test · Original demo cues.").font(.caption)
+            Text(musicCue?.music.flatMap { LocalLyricLibrary.shared.lyrics(for: $0.id) } == nil ? "Original demo cues" : "Imported lyrics").font(.caption)
         }.padding().disabled(updating)
+        .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.data]) { result in
+            do {
+                let url = try result.get()
+                guard let target = importTarget else { return }
+                let accessed = url.startAccessingSecurityScopedResource()
+                defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+                let text = try String(contentsOf: url, encoding: .utf8)
+                try LocalLyricLibrary.shared.store(text, for: target.id)
+                Task { await refreshMusic() }
+            } catch {
+                if (error as NSError).code != NSUserCancelledError { importError = error.localizedDescription }
+            }
+        }
+        .alert("Couldn’t import lyrics", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
+            Button("OK") { importError = nil }
+        } message: { Text(importError ?? "") }
         .onAppear {
             activity = Activity<LyricActivity>.activities.first
             musicCue = activity?.content.state.music == nil ? nil : activity?.content.state
             followingMusic = musicCue != nil
             scheduledStart = activity?.content.state.scheduledStart
             if followingMusic {
-                message = "Original cues. After playback changes, run Refresh cues in Shortcuts or reopen CarLyrics."
+                message = "After playback changes, run Refresh cues in Shortcuts or reopen CarLyrics."
             } else if scheduledStart != nil {
                 message = "A new line every 12 seconds. The final line stays visible at 0:48."
             }
@@ -133,7 +161,7 @@ struct DemoView: View {
             scheduledStart = cue.scheduledStart
             followingMusic = true
             if driveMode { drive.start() }
-            message = "Original cues. After playback changes, run Refresh cues in Shortcuts or reopen CarLyrics."
+            message = "After playback changes, run Refresh cues in Shortcuts or reopen CarLyrics."
         } catch { message = error.localizedDescription }
     }
 
@@ -142,13 +170,14 @@ struct DemoView: View {
         let previous = activity.content.state
         guard let target = previous.music, var cue = reader?.cue(for: target, followChanges: drive.isActive),
               let music = cue.music else { return }
-        cue.followsSampledCue = drive.isActive ? true : nil
+        if drive.isActive { cue.followsSampledCue = true }
         if musicCue != previous {
             musicCue = previous
             scheduledStart = previous.scheduledStart
         }
         let drift = abs((cue.scheduledStart ?? .distantPast).timeIntervalSince(previous.scheduledStart ?? .distantPast))
-        let cueChanged = drive.isActive && previous.current != cue.current
+        let cueChanged = cue.followsSampledCue == true &&
+            (previous.current != cue.current || previous.previous != cue.previous || previous.next != cue.next)
         guard cueChanged || previous.followsSampledCue != cue.followsSampledCue ||
                 target.id != music.id || previous.music?.status != music.status || drift > 1.5 ||
                 (cue.scheduledStart == nil && abs(music.position - (previous.music?.position ?? 0)) > 0.5) else { return }

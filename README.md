@@ -68,3 +68,9 @@ With a song loaded in Apple Music, tap **Start Drive Mode**. CarLyrics starts it
 On November 30, Drive Mode ran on the stationary physical iPhone with the Mac CarPlay Simulator. The device required its passcode during Dashboard captures. The card followed play, paused at 0:10 to match Music, resumed, and changed to the next song on skip. Holding the fast-forward control crossed a cue boundary. Music paused at 1:00 and the card showed 0:59 with the second cue highlighted. No manual refresh was used. Dragging the paused CarPlay scrubber was inconclusive: on reentering Now Playing the apparent 2:13 seek had reverted to 0:10. Long-session and parked-vehicle behavior remain unverified.
 
 The cue-publication fix was verified in CarPlay Simulator on November 30 with Music open and the physical iPhone locked. After resuming a 2:44 track from 1:18, uninterrupted playback showed “The sunlight finds the sea” at 1:21, “A new horizon glows” at 1:43, and “We watch the clouds drift by” at 2:16 in the bold middle position. The device required its passcode at each capture. No seek, skip, foreground return, or manual sync occurred between samples.
+
+### Importing timed lyrics
+
+Start Drive Mode with a song loaded in Apple Music. Tap **Import lyrics for this song** and select a UTF-8 LRC file from Files. CarLyrics associates it with the song shown when the picker opened and reuses it on subsequent plays. To replace it, import another file for the same song. Songs without an import keep their five demo cues.
+
+The included [timing test](Examples/CarLyrics-test.lrc) uses original text at irregular timestamps. Start the song at zero: the first line appears at 0:02, the second at 0:06.5 and the third at 0:11, subject to player sampling and Dashboard refresh. These are test lines independent of any recording. For a sung performance, import a file timed to that recording.

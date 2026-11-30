@@ -18,7 +18,7 @@ struct RefreshMusicIntent: AppIntent {
         guard var cue = MusicCueReader().cue(for: target) else {
             return .result(dialog: "Music timing is unavailable.")
         }
-        cue.followsSampledCue = activity.content.state.followsSampledCue
+        cue.followsSampledCue = cue.followsSampledCue ?? activity.content.state.followsSampledCue
         await activity.update(.init(state: cue, staleDate: nil))
         switch cue.music?.status {
         case "Playing", "Paused": return .result(dialog: "Refreshed the current cue.")

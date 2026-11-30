@@ -24,6 +24,10 @@ final class MusicCueReader {
         let elapsed = min(position, duration)
         let index = min(DemoLyrics.lines.count - 1, Int(elapsed / duration * Double(DemoLyrics.lines.count)))
         var state = DemoLyrics.state(at: index)
+        if let lyrics = LocalLyricLibrary.shared.lyrics(for: id) {
+            (state.previous, state.current, state.next) = lyrics.window(at: elapsed)
+            state.followsSampledCue = true
+        }
         state.music = MusicCueSource(id: id, title: title, duration: duration, position: elapsed,
                                     status: playing ? "Playing" : "Paused")
         state.scheduledStart = playing ? Date.now.addingTimeInterval(-elapsed) : nil
