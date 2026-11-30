@@ -58,3 +58,5 @@ In a separate passcode-locked run, CarPlay’s player paused at 1:30 and accepte
 ### Background refresh experiment
 
 After syncing a track, open Shortcuts → CarLyrics → **Refresh cues**, or ask Siri to “Refresh CarLyrics.” The action requests background execution, samples the pinned track again and updates the existing Live Activity. A different song produces **Track changed**. A playback control in Music by itself does not invoke the shortcut.
+
+On November 30, an unlocked physical iPhone drove the Mac CarPlay Simulator. In the first run, a paused seek from 0:00 to 0:39 updated the Dashboard before the shortcut ran. In the controlled repeat, XCTest terminated CarLyrics after the initial sync, leaving its Live Activity visible. Music reported 0:39 after the seek while the Dashboard still showed **Paused · 0:00**. Tapping **Refresh cues** in Shortcuts updated the card to **Paused · 0:39** and highlighted “A quiet road unfolds.” Music confirmed 0:39 afterward. CarLyrics stayed offscreen. This verifies an explicitly requested refresh on an unlocked phone. Siri, locked invocation, and a parked vehicle remain untested for this action.
